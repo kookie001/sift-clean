@@ -300,6 +300,21 @@ body{display:flex;justify-content:center;align-items:center;min-height:100vh;mar
 .bar:last-of-type{margin-bottom:12px}
 .wheelcard:has(.legend[hidden]) .bar{margin-bottom:0}
 #nav button{min-width:0}
+.phone .grid{grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.phone .grid .tile{border-radius:9px}
+.phone .grid .tile button.act:not(.saved),.phone .grid .tile .bin{display:none}
+.phone .grid .tile .act.saved{pointer-events:none;width:18px;height:18px;left:3px;right:auto;bottom:3px;padding:0;display:grid;place-items:center}
+.phone .grid .tile .act.saved svg{width:11px;height:11px}
+.phone .grid .tile span.act{left:0;right:0;bottom:0;top:0;width:auto;height:auto;margin:0;display:grid;place-items:center;background:none;pointer-events:none}
+.phone .grid .tile .tick{width:30px;height:30px}
+.phone .grid .tile .check{width:17px;height:17px}
+.phone .grid .tile .check svg{width:11px;height:11px}
+.phone .grid .tile .len{top:auto;right:3px;bottom:3px;left:auto;font-size:9px;padding:1px 3px}
+.phone .grid .kind{top:auto;right:3px;bottom:3px;font-size:8px;padding:1px 3px}
+.phone .grid .cap{font-size:9.5px;padding:3px 0 0;line-height:1.25}
+.phone .grid .paper{font-size:8px;padding:4px;gap:3px}
+.picks{display:flex;gap:8px;margin-left:auto}
+.phone button.mini{flex:none;width:auto;white-space:nowrap;margin-left:auto;height:36px;padding:0 14px;border-radius:18px;background:var(--soft);color:var(--accent);font-size:12.5px;font-weight:700}
 </style>
 </head>
 <body>
@@ -410,7 +425,17 @@ const live = () => files.filter(f => !f.gone);
 files.forEach((f, i) => { if (i % 9 === 4) f.state = 'cloud'; });   // sample: some files are already in the cloud
 const kindOf = f => f.part.endsWith('photos') ? 'photos' : f.part.endsWith('videos') ? 'videos' : f.part.endsWith('docs') ? 'docs' : 'audio';
 const inCloud = f => f.state === 'cloud' || (f.state === 'busy' && f.to === 'phone');
-let kind = 'all';
+let kind = 'all', ftype = 'all';
+const isDocs = () => at.v === 'part' && ['docs', 'wadocs'].includes(at.part);
+// a filter row that offers only what has files; hidden when there is nothing to choose
+function filterSeg(name, items, on, has) {
+  const l = items.filter(([v]) => v === 'all' || has(v));
+  return l.length > 2 ? `<div class="stack">${seg(name, l, on)}</div>` : '';
+}
+const typeSelect = () => {
+  const l = [['pdf', 'PDF'], ['xlsx', 'Excel']].filter(([v]) => live().some(f => f.part === at.part && f.type === v));
+  return l.length > 1 ? `<select id="typesel" aria-label="File type">${[['all', 'All types'], ...l].map(([v, t]) => `<option value="${v}" ${ftype === v ? 'selected' : ''}>${t}</option>`).join('')}</select>` : '';
+};
 
 const autos = [
   ...[['Good morning wishes', true, 'photos', '#B48E4B'], ['Festival greetings', true, 'photos', '#8E4B5F'], ['Religious images', false, 'photos', '#6C5B85'], ['Memes and forwards', false, 'photos', '#9D5B52'], ['Screenshots', false, 'photos', '#4A7C8B'], ['Food photos', false, 'photos', '#4F7D69'], ['Call recordings', false, 'calls', '#B48E4B'], ['Old documents', false, 'docs', '#4F7D69']].map(([name, on, part, c]) => ({ name, on, part, c, of:'Kinds' })),
@@ -423,6 +448,7 @@ const main = $('#main');
 function go(to, keep) {
   if (keep !== false && at.v !== to.v) trail.push({ at, top: main.scrollTop });
   if (['home', 'trash', 'cloud', 'settings'].includes(to.v)) trail = [];
+  ftype = 'all';
   at = to; picked.clear(); query = ''; only = 'All'; type = 'all';
   render(); main.scrollTop = 0;
 }
@@ -430,8 +456,12 @@ $('#back').onclick = () => { const b = trail.pop() || { at:{ v:'home' }, top:0 }
 $('#nav').onclick = e => { const b = e.target.closest('button'); if (b) go({ v:b.dataset.v }); };
 
 function listOf() {
+  // a filter whose last file is gone falls back to All
+  if (ftype !== 'all' && !(isDocs() && live().some(f => f.part === at.part && f.type === ftype))) ftype = 'all';
+  if (kind !== 'all' && !live().some(f => inCloud(f) && kindOf(f) === kind)) kind = 'all';
+  if (type !== 'all' && !live().some(f => f.chat === at.chat && f.part === type)) type = 'all';
   let l = live();
-  if (at.v === 'part') l = l.filter(f => f.part === at.part);
+  if (at.v === 'part') l = l.filter(f => f.part === at.part && (ftype === 'all' || f.type === ftype));
   if (at.v === 'cloud') l = l.filter(f => inCloud(f) && (kind === 'all' || kindOf(f) === kind));
   if (at.v === 'chat') l = l.filter(f => f.chat === at.chat && (type === 'all' || f.part === type));
   const q = query.trim().toLowerCase();
@@ -490,14 +520,14 @@ const autoRow = a => `<div class="row"><span class="badge" style="background:${a
 
 const cell = (act, v, color, name, sub) => `<button data-do="${act}" data-v="${v}"><i style="background:${color}"></i><span><b>${name}</b><small>${sub}</small></span></button>`;
 // one straight bar, biggest part on the left; a tiny part still shows as a sliver
-const bar = (list, whole, mb, sub) => { const [n, u] = size(mb).split(' ');
-  return `<div class="barhead"><b>${n} <small>${u}</small></b><span>${sub}</span></div><div class="bar" aria-hidden="true">${list.map(([c, v]) => v ? `<i style="width:${v / whole * 100}%;background:${c}"></i>` : '').join('')}</div>`; };
+const bar = (list, whole, mb, sub, after = '') => { const [n, u] = size(mb).split(' ');
+  return `<div class="barhead"><b>${n} <small>${u}${after ? ' ' + after : ''}</small></b><span>${sub}</span></div><div class="bar" aria-hidden="true">${list.map(([c, v]) => v ? `<i style="width:${v / whole * 100}%;background:${c}"></i>` : '').join('')}</div>`; };
 function wheel(name, keys, whole, note) {
   const data = keys.map(k => { const l = live().filter(f => f.part === k && f.state !== 'cloud'); return { k, n:l.length, mb:sum(l, f => f.mb) }; });
   if (keys.includes('photos')) data.push({ k:'apps', n:apps.length, mb:sum(apps, a => a.mb), one:'app' });
   data.sort((a, b) => b.mb - a.mb);
   const used = sum(data, d => d.mb), count = sum(data, d => d.one ? 0 : d.n);
-  return `<div class="card wheelcard">${chev('store-' + name, 'storage details')}${bar(data.map(d => [(parts[d.k]?.c || '#6C5B85'), d.mb]), used || 1, used, many(count, 'file'))}
+  return `<div class="card wheelcard">${chev('store-' + name, 'storage details')}${bar(data.map(d => [(parts[d.k]?.c || '#6C5B85'), d.mb]), keys.includes('photos') ? 120000 : used || 1, used, keys.includes('photos') ? 'out of 120 GB' : many(count, 'file'), keys.includes('photos') ? 'used' : '')}
     <div class="legend" ${closed.has('store-' + name) ? 'hidden' : ''}>${data.map(d => cell('part', d.k, (parts[d.k]?.c || '#6C5B85'), parts[d.k]?.short || parts[d.k]?.name || 'Apps', `${many(d.n, d.one || 'file')} · ${d.n ? size(d.mb) : '0 MB'}`)).join('')}</div></div>`;
 }
 
@@ -516,14 +546,14 @@ const sortSelect = () => `<select id="sortsel" aria-label="Sort"><option value="
 const searchBox = () => `<div class="tools"><label class="search">${icon('search')}<input id="q" type="search" placeholder="Search" aria-label="Search person or group" autocomplete="off" value="${esc(query)}"><button data-do="clear" aria-label="Clear search" id="qx" ${query ? '' : 'hidden'}>${icon('x')}</button></label><select id="sortsel" aria-label="Sort"><option value="new" ${sort === 'new' ? 'selected' : ''}>Newest</option><option value="big" ${sort === 'big' ? 'selected' : ''}>Largest</option></select></div>`;
 function partBody() {
   const l = listOf(), rows = ['calls', 'wavoice'].includes(at.part);
-  return (['waphotos', 'wavideos'].includes(at.part) ? `<div class="selline">${selAll(l)}${sortSelect()}</div>` : (at.part.startsWith('wa') ? '' : `<div class="stack">${sorts()}</div>`) + selAll(l)) + (rows ? `<div class="card list">${l.map(fileRow).join('') || '<div class="none">Nothing here</div>'}</div>` : gridOf(l));
+  return (isDocs() ? `<div class="selline">${selAll(l)}<span class="picks">${typeSelect()}${at.part === 'docs' ? sortSelect() : ''}</span></div>` : ['waphotos', 'wavideos'].includes(at.part) ? `<div class="selline">${selAll(l)}${sortSelect()}</div>` : (at.part.startsWith('wa') ? '' : `<div class="stack">${sorts()}</div>`) + selAll(l)) + (rows ? `<div class="card list">${l.map(fileRow).join('') || '<div class="none">Nothing here</div>'}</div>` : gridOf(l));
 }
 function waBody() {
-  const rows = group => chats.filter(c => c.group === group).map(c => ({ c, f:live().filter(f => f.chat === c.name) })).map(x => ({ ...x, mb:sum(x.f, f => f.mb) })).sort((a, b) => b.mb - a.mb)
+  const rows = group => chats.filter(c => c.group === group).map(c => ({ c, f:live().filter(f => f.chat === c.name) })).map(x => ({ ...x, mb:sum(x.f, f => f.mb) })).filter(x => x.f.length).sort((a, b) => b.mb - a.mb)
     .map(({ c, f, mb }) => { const col = group ? '#4A7C8B' : '#3E5C8A'; return `<button class="row" data-do="chat" data-v="${c.name}"><span class="badge" style="background:${col}1F;color:${col}">${group ? icon('people') : c.name[0]}</span><span class="t"><b>${c.name}</b><span>${many(f.length, 'file')}</span></span><span class="num">${size(mb)}</span><span style="color:var(--muted)">${icon('right')}</span></button>`; });
-  return [['Groups', true], ['People', false]].map(([t, g]) => { const r = rows(g); return sect('wa-' + t, `${t} · ${r.length}`, `<div class="card list">${r.join('')}</div>`); }).join('');
+  return [['Groups', true], ['People', false]].map(([t, g]) => { const r = rows(g); return r.length && sect('wa-' + t, `${t} · ${r.length}`, `<div class="card list">${r.join('')}</div>`); }).join('');
 }
-const chatBody = () => `<div class="stack">${seg('type', [['all', 'All'], ['waphotos', 'Photos'], ['wavideos', 'Videos'], ['wadocs', 'Docs'], ['wavoice', 'Voice']], type)}${sorts()}</div>` + selAll(listOf()) + gridOf(listOf());
+const chatBody = () => (listOf(), filterSeg('type', [['all', 'All'], ['waphotos', 'Photos'], ['wavideos', 'Videos'], ['wadocs', 'Docs'], ['wavoice', 'Voice']], type, v => live().some(f => f.chat === at.chat && f.part === v))) + `<div class="stack">${sorts()}</div>` + selAll(listOf()) + gridOf(listOf());
 
 /* ---------- pages ---------- */
 /* ---------- apps (sample data): size includes the cache, both in MB ---------- */
@@ -558,12 +588,13 @@ function wipe(l) {
 }
 main.addEventListener('input', e => { if (e.target.id === 'aq') { appQ = e.target.value; $('#apps').innerHTML = appList(); } });
 
+const services = { Gmail:true, Drive:true, 'Google Photos':true };
 const views = {
   apps: () => appsBody(),
   cloud() {
     const l = listOf(), media = l.filter(f => kindOf(f) !== 'audio'), audio = l.filter(f => kindOf(f) === 'audio');
     const list = audio.length ? sect('cloud-audio', `Audio · ${audio.length}`, `<div class="card list">${audio.map(fileRow).join('')}</div>`) : '';
-    return `<div class="stack">${seg('kind', [['all', 'All'], ['photos', 'Photos'], ['videos', 'Videos'], ['docs', 'Docs'], ['audio', 'Audio']], kind)}</div>`
+    return filterSeg('kind', [['all', 'All'], ['photos', 'Photos'], ['videos', 'Videos'], ['docs', 'Docs'], ['audio', 'Audio']], kind, v => live().some(f => inCloud(f) && kindOf(f) === v))
       + (l.length ? `<div class="selline">${selAll(l)}${sortSelect()}</div>` + (media.length ? gridOf(media) : '') + list : '<div class="card none">Nothing in the cloud yet</div>');
   },
   home() {
@@ -582,9 +613,7 @@ const views = {
     return waBody();
   },
   chat() {
-    const a = autos.find(x => x.chat === at.chat);
-    return `<div class="stack"><div class="card list" style="margin-bottom:12px"><div class="row"><span class="badge" style="background:var(--soft);color:var(--accent)">${icon('clock')}</span><span class="t"><b>Auto delete</b><span>${a.on ? 'On, older than 30 days' : 'Off for this chat'}</span></span><button class="sw" role="switch" aria-checked="${a.on}" data-do="auto" data-n="${autos.indexOf(a)}" aria-label="Auto delete ${a.name}"></button></div></div></div>
-      ${chatBody()}`;
+    return chatBody();
   },
   auto() {
     return `<div class="stack"><label class="search">${icon('search')}<input id="q" type="search" placeholder="Search" aria-label="Search in auto delete" autocomplete="off" value="${query}"><button data-do="clear" aria-label="Clear search" id="qx" ${query ? '' : 'hidden'}>${icon('x')}</button></label>${seg('only', ['All', 'Kinds', 'Groups', 'People'].map(x => [x, x]), only)}</div><div id="autolist">${autoList()}</div>`;
@@ -594,7 +623,14 @@ const views = {
     return `<div class="stack"><div class="total"><b>${size(sum(l, f => f.mb))}</b><span>${many(l.length, 'file')}</span></div></div><div class="card list">` + (l.map(f => `<div class="row"><span class="badge" style="background:var(--thumb);font-size:11px">${f.scene ? `<img src="${scene(f.scene, f.seed)}" alt="">` : label(f) || icon('audio')}</span><span class="t"><b>${f.name}</b><span>${size(f.mb)}, 7 days left</span></span><button data-do="restore" data-id="${f.id}" style="color:var(--accent);font-weight:700;font-size:11.5px;padding:10px 0">Restore</button></div>`).join('') || '<div class="none">Trash is empty</div>') + '</div>';
   },
   settings() {
-    return seg('theme', [['light', 'Light'], ['dark', 'Dark']], document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light') + `<div class="card list" style="margin-top:12px">${['All files access', 'Notifications and gallery', 'Battery unrestricted'].map(x => `<div class="row"><span class="t"><b>${x}</b></span><span class="num" style="color:var(--good)">On</span></div>`).join('')}</div>`;
+    const on = t => `<div class="row"><span class="t"><b>${t}</b></span><span class="num" style="color:var(--good)">On</span></div>`;
+    const act = (title, sub, label, v) => `<div class="row"><span class="t"><b>${title}</b><span>${sub}</span></span><button class="mini" data-do="${v}">${label}</button></div>`;
+    const card = rows => `<div class="card list">${rows}</div>`;
+    return seg('theme', [['light', 'Light'], ['dark', 'Dark']], document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light')
+      + sect('set-wa', 'WhatsApp', card(on('WhatsApp files access') + act('WhatsApp setup', 'Done', 'Set up again', 'wasetup')))
+      + sect('set-perm', 'Permissions', card(['All files access', 'Notifications and gallery', 'Battery unrestricted'].map(on).join('')))
+      + sect('set-google', 'Google', card(act('Google account', 'Not signed in', 'Sign in', 'google')
+        + Object.entries(services).map(([n, v]) => `<div class="row"><span class="t"><b>${n}</b></span><button class="sw" role="switch" aria-checked="${v}" data-do="service" data-v="${n}" aria-label="${n}"></button></div>`).join('')));
   },
 };
 function autoList() {
@@ -607,7 +643,7 @@ let shownKey = '';
 function render() {
   const top = main.scrollTop;
   main.innerHTML = views[at.v]();
-  const key = [at.v, at.part, at.chat, at.group, tab, kind].join();
+  const key = [at.v, at.part, at.chat, at.group, tab, kind, ftype].join();
   if (key !== shownKey) { shownKey = key; main.classList.remove('enter'); void main.offsetWidth; main.classList.add('enter'); }
   else main.classList.remove('enter');
   $$('#main .grid .tile, #main .list > .row').forEach((e, i) => e.style.setProperty('--i', Math.min(i, 14)));
@@ -727,10 +763,10 @@ document.querySelector('.phone').addEventListener('click', e => {
   const d = b.dataset, f = files[d.id];
   ({
     theme: () => { document.documentElement.dataset.theme = d.v; render(); },
-    wtab: () => { tab = d.v; render(); }, fold: () => { closed.has(d.k) ? closed.delete(d.k) : closed.add(d.k); render(); $(`#main [data-k="${d.k}"]`)?.focus({ preventScroll:true }); }, google: () => toast('Sample data. Google sign-in is not in this preview'),
+    wtab: () => { tab = d.v; render(); }, wasetup: () => toast('Sample data. WhatsApp setup is not in this preview'), service: () => { services[d.v] = !services[d.v]; render(); }, fold: () => { closed.has(d.k) ? closed.delete(d.k) : closed.add(d.k); render(); $(`#main [data-k="${d.k}"]`)?.focus({ preventScroll:true }); }, google: () => toast('Sample data. Google sign-in is not in this preview'),
     part: () => d.v === 'apps' ? (appQ = '', go({ v:'apps' })) : go({ v:'part', part:d.v }),
     apptab: () => { appTab = d.v; render(); }, appwipe: () => wipe(apps.filter(a => a.id === +d.n)), appall: () => wipe(apps), appdel: () => dropApp(apps.find(a => a.id === +d.n)), wa: () => go({ v:'wa' }), chat: () => go({ v:'chat', chat:d.v }), autopage: () => { go({ v:'auto' }); $('#q').focus(); },
-    kind: () => { kind = d.v; picked.clear(); render(); }, who: () => { at = { v:'wa', group:d.v === 'g' }; render(); }, sort: () => { sort = d.v; render(); }, type: () => { type = d.v; picked.clear(); render(); },
+    ftype: () => { ftype = d.v; picked.clear(); render(); }, kind: () => { kind = d.v; picked.clear(); render(); }, who: () => { at = { v:'wa', group:d.v === 'g' }; render(); }, sort: () => { sort = d.v; render(); }, type: () => { type = d.v; picked.clear(); render(); },
     only: () => { only = d.v; render(); }, clear: () => { query = ''; render(); $('#q').focus(); },
     auto: () => { const a = autos[d.n]; a.on = !a.on; at.v === 'auto' ? $('#autolist').innerHTML = autoList() : render(); toast(`Auto delete ${a.on ? 'on' : 'off'}: ${a.name}`); },
     tick: () => { picked.has(f.id) ? picked.delete(f.id) : picked.add(f.id); render(); $(`#main [data-do=tick][data-id="${f.id}"]`)?.classList.add('pop'); },
@@ -743,7 +779,7 @@ document.querySelector('.phone').addEventListener('click', e => {
     outside: () => toast('Opens the file in another app'),
   })[d.do]?.();
 });
-main.addEventListener('change', e => { if (e.target.id === 'sortsel') { sort = e.target.value; render(); } });
+main.addEventListener('change', e => { if (e.target.id === 'sortsel') { sort = e.target.value; render(); } if (e.target.id === 'typesel') { ftype = e.target.value; picked.clear(); render(); } });
 main.addEventListener('input', e => {
   if (e.target.id !== 'q') return;
   query = e.target.value; $('#qx').hidden = !query;

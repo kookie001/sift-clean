@@ -82,19 +82,22 @@ The server does not let the browser keep old copies, so a refresh always shows t
 |---|---|
 | Bottom menu | Home, Trash, Cloud, Settings |
 | Home | Three tabs: Phone, WhatsApp, Google. No app name at the top |
-| Storage card | Total, one straight bar and tiles, from the largest to the smallest, with file count and size |
+| Storage card | One straight bar and tiles, from the largest to the smallest, with file count and size. Phone shows space used out of the total |
 | Apps | A tile under Phone. Search, total cache with **Clear**, then **Installed** or **Highest cache** |
 | App actions | Installed apps: clear cache and delete. System apps: clear cache only |
 | Cloud | Files saved to the cloud, with filters: All, Photos, Videos, Docs, Audio. **To phone** brings files back. No delete here |
 | Upload | A progress card with percentage, file count and size, and a ring on each file |
-| Photos, videos and documents | Grid by day. Documents show a page preview. Check box at the top left |
+| Photos, videos and documents | Five in a row, grouped by day. Documents show a page preview. Each tile has only a check box; actions appear below after selecting |
+| Document filter | A drop-down on the Documents screens: All types, PDF, Excel |
+| Empty data | Groups, people and filters with no files are not shown |
 | Selecting | Some items: **Move to cloud** and **Delete**. Select all: **Move to cloud** only |
 | Search | Voice notes and WhatsApp documents (by person or group), apps, and auto delete. Not on photos or videos |
-| Show and hide | A small arrow on the storage card, auto delete, groups, people and each date |
-| Auto delete | Switches for kinds of files, groups and people, with search |
+| Show and hide | A small arrow on the storage card, auto delete, groups, people, each date and the Settings sections |
+| Auto delete | Only on Home, not inside chats or groups. Switches for kinds of files, groups and people, with search |
 | Files | PDF and sheet files open inside the app |
 | Trash | Restore deleted files within 7 days |
-| Theme | Light and dark. Navy and gold colours. Switch in Settings |
+| Settings | Light or dark theme, then WhatsApp, Permissions and Google |
+| Theme | Light and dark. Navy and gold colours |
 
 ### Design rules
 - The user is a busy adult, 30 to 50 years old. Keep screens clear and easy to read.
@@ -103,6 +106,8 @@ The server does not let the browser keep old copies, so a refresh always shows t
 
 ### Not real yet
 - The Google tab shows sample numbers only. Its tiles do not open anything.
+- Google sign in, the Google switches and WhatsApp setup are design only.
+- The phone total of 120 GB is a sample value.
 - Cloud upload, deletion, cache clearing and search work on sample data in the page only.
 
 ### To check before building the real app
